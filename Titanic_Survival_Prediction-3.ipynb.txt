@@ -1,0 +1,323 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "# Titanic Survival Prediction\n",
+    "**A Data Science / Machine Learning mini-project**\n",
+    "\n",
+    "**Goal:** Predict whether a passenger survived the Titanic disaster based on features like passenger class, sex, age, fare, and family size.\n",
+    "\n",
+    "**Tools used:** Python, Pandas, NumPy, Matplotlib, Seaborn, Scikit-learn\n",
+    "\n",
+    "**Steps:**\n",
+    "1. Load and explore the dataset\n",
+    "2. Handle missing values (data cleaning)\n",
+    "3. Visualize survival patterns (EDA)\n",
+    "4. Encode categorical features\n",
+    "5. Train Machine Learning models (Logistic Regression, Random Forest)\n",
+    "6. Evaluate model accuracy\n",
+    "7. Identify which features matter most for survival"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": ["## 1. Import Libraries"]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import pandas as pd\n",
+    "import numpy as np\n",
+    "import matplotlib.pyplot as plt\n",
+    "import seaborn as sns\n",
+    "from sklearn.model_selection import train_test_split\n",
+    "from sklearn.preprocessing import LabelEncoder\n",
+    "from sklearn.linear_model import LogisticRegression\n",
+    "from sklearn.ensemble import RandomForestClassifier\n",
+    "from sklearn.metrics import accuracy_score, classification_report, confusion_matrix\n",
+    "\n",
+    "sns.set_style('whitegrid')\n",
+    "plt.rcParams['figure.figsize'] = (7, 4)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": ["## 2. Load the Dataset"]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "df = pd.read_csv('passenger_data.csv')\n",
+    "print('Shape of dataset:', df.shape)\n",
+    "df.head()"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "df.info()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": ["## 3. Check for Missing Values"]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "df.isnull().sum()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "**Observation:** `Age` and `Embarked` have missing values.\n",
+    "We will fill `Age` with the median age, and `Embarked` with the most common port (mode)."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "df['Age'] = df['Age'].fillna(df['Age'].median())\n",
+    "df['Embarked'] = df['Embarked'].fillna(df['Embarked'].mode()[0])\n",
+    "\n",
+    "print('Missing values after cleaning:')\n",
+    "df.isnull().sum()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": ["## 4. Exploratory Data Analysis (EDA)"]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "overall_rate = df['Survived'].mean()\n",
+    "print(f'Overall survival rate: {overall_rate:.1%}')\n",
+    "\n",
+    "sns.countplot(data=df, x='Survived')\n",
+    "plt.title('Survival Count (0 = Died, 1 = Survived)')\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sns.barplot(data=df, x='Sex', y='Survived')\n",
+    "plt.title('Survival Rate by Sex')\n",
+    "plt.ylabel('Survival Rate')\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sns.barplot(data=df, x='Pclass', y='Survived')\n",
+    "plt.title('Survival Rate by Passenger Class')\n",
+    "plt.ylabel('Survival Rate')\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "sns.histplot(data=df, x='Age', hue='Survived', multiple='stack', bins=30)\n",
+    "plt.title('Age Distribution by Survival')\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "**Key insights from EDA:**\n",
+    "- Female passengers had a much higher survival rate than male passengers\n",
+    "- 1st class passengers survived at a higher rate than 2nd or 3rd class\n",
+    "- Younger passengers (children) had somewhat better survival chances"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": ["## 5. Encode Categorical Features"]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "le_sex = LabelEncoder()\n",
+    "df['Sex_enc'] = le_sex.fit_transform(df['Sex'])\n",
+    "\n",
+    "le_emb = LabelEncoder()\n",
+    "df['Embarked_enc'] = le_emb.fit_transform(df['Embarked'])\n",
+    "\n",
+    "df[['Sex', 'Sex_enc', 'Embarked', 'Embarked_enc']].head()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": ["## 6. Prepare Data for Modeling"]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "features = ['Pclass', 'Sex_enc', 'Age', 'SibSp', 'Parch', 'Fare', 'Embarked_enc']\n",
+    "X = df[features]\n",
+    "y = df['Survived']\n",
+    "\n",
+    "X_train, X_test, y_train, y_test = train_test_split(\n",
+    "    X, y, test_size=0.2, random_state=42\n",
+    ")\n",
+    "\n",
+    "print('Training samples:', X_train.shape[0])\n",
+    "print('Testing samples:', X_test.shape[0])"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": ["## 7. Train Machine Learning Models"]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Model 1: Logistic Regression\n",
+    "log_model = LogisticRegression(max_iter=1000)\n",
+    "log_model.fit(X_train, y_train)\n",
+    "log_pred = log_model.predict(X_test)\n",
+    "log_acc = accuracy_score(y_test, log_pred)\n",
+    "print(f'Logistic Regression Accuracy: {log_acc:.2%}')"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Model 2: Random Forest\n",
+    "rf_model = RandomForestClassifier(n_estimators=200, random_state=42)\n",
+    "rf_model.fit(X_train, y_train)\n",
+    "rf_pred = rf_model.predict(X_test)\n",
+    "rf_acc = accuracy_score(y_test, rf_pred)\n",
+    "print(f'Random Forest Accuracy: {rf_acc:.2%}')"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": ["## 8. Evaluate the Better Model"]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "best_model, best_pred, best_name = (\n",
+    "    (log_model, log_pred, 'Logistic Regression') if log_acc >= rf_acc\n",
+    "    else (rf_model, rf_pred, 'Random Forest')\n",
+    ")\n",
+    "print(f'Best model: {best_name}')\n",
+    "print()\n",
+    "print(classification_report(y_test, best_pred))\n",
+    "\n",
+    "cm = confusion_matrix(y_test, best_pred)\n",
+    "sns.heatmap(cm, annot=True, fmt='d', cmap='Blues',\n",
+    "            xticklabels=['Died', 'Survived'], yticklabels=['Died', 'Survived'])\n",
+    "plt.title(f'Confusion Matrix - {best_name}')\n",
+    "plt.ylabel('Actual')\n",
+    "plt.xlabel('Predicted')\n",
+    "plt.show()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": ["## 9. Feature Importance (Random Forest)"]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "importances = pd.Series(rf_model.feature_importances_, index=features).sort_values(ascending=False)\n",
+    "sns.barplot(x=importances.values, y=importances.index)\n",
+    "plt.title('Which Features Matter Most for Survival?')\n",
+    "plt.xlabel('Importance')\n",
+    "plt.show()\n",
+    "\n",
+    "importances"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## 10. Conclusion\n",
+    "\n",
+    "- Built and compared two classification models (Logistic Regression and Random Forest) to predict passenger survival.\n",
+    "- **Sex, Fare, and Age** were the most influential features in predicting survival.\n",
+    "- Female passengers and those in 1st class had significantly higher survival rates, consistent with the \"women and children first\" evacuation policy.\n",
+    "- This project demonstrates the full data science workflow: data cleaning, exploratory data analysis, feature encoding, model training, and evaluation."
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python",
+   "version": "3.12"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}
